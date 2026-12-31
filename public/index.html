@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coin Hunter Multiplayer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a32;color:#fff;font-family:Arial,sans-serif;display:flex;justify-content:center;padding:16px}
+.wrap{width:min(100%,560px);display:grid;gap:12px}.top,.stats{display:flex;justify-content:space-between;gap:8px;align-items:center}.panel{background:#1b2a49;border:1px solid #405579;border-radius:14px;padding:14px}
+button,input{border:0;border-radius:10px;padding:12px;font-size:15px}button{background:#2563eb;color:white;font-weight:bold;cursor:pointer}button.secondary{background:#405579}input{width:100%;background:#fff;color:#111}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.arena{height:360px;position:relative;background:linear-gradient(#101d43,#182c53 65%,#253c4c);border:1px solid #49617d;border-radius:16px;overflow:hidden;touch-action:none}
+canvas{width:100%;height:100%;display:block}.controls{display:flex;justify-content:center;gap:24px}.controls button{font-size:25px;min-width:100px;background:#253957;border:1px solid #59718e}
+.small{font-size:12px;color:#c6d2e5}.status{font-size:13px;color:#b9d7ff;min-height:18px}.hidden{display:none!important}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><b>🪙 COIN HUNTER MULTIPLAYER</b><span>🌐 ONLINE</span></div>
+<section class="panel" id="lobby">
+ <div class="small">Play with a friend or find a random player.</div>
+ <div class="actions" style="margin-top:12px"><button id="create">CREATE ROOM</button><button id="quick">QUICK MATCH</button></div>
+ <div style="display:flex;gap:8px;margin-top:10px"><input id="roomInput" maxlength="6" placeholder="Enter room code"><button id="join" class="secondary">JOIN</button></div>
+ <div id="lobbyStatus" class="status" style="margin-top:10px">Connect to the game server to start.</div>
+</section>
+<section class="panel hidden" id="gamePanel">
+ <div class="stats"><span>YOU: <b id="myScore">0</b></span><span>ROOM: <b id="roomLabel">------</b></span><span>OPPONENT: <b id="opScore">0</b></span></div>
+ <div class="stats small" style="margin-top:8px"><span id="myName">Player 1</span><span id="gameStatus">Waiting for player…</span><span id="opName">Opponent</span></div>
+ <div class="arena"><canvas id="board" width="600" height="680"></canvas></div>
+ <div class="controls"><button id="left">⬅️</button><button id="right">➡️</button></div>
+ <div class="actions"><button id="invite">INVITE FRIEND</button><button id="leave" class="secondary">LEAVE ROOM</button></div>
+ <div class="small">Catch 🪙 coins and avoid 💣 bombs. First to 100 points wins, or highest score after 60 seconds.</div>
+</section>
+<div class="small">Keyboard: ← → or A / D. On mobile, hold the arrow buttons.</div>
+</main>
+<script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<script>
+(() => {
+ // Deploy server.js, then replace this URL with your HTTPS server address.
+ const SERVER_URL = "https://YOUR-SERVER-URL";
+ const $=id=>document.getElementById(id);
+ let socket=null,roomCode=null,playerId=null,opponentId=null,opponentScore=0,score=0,life=3,playing=false,keys={l:false,r:false},x=300,items=[],last=0,spawn=0,seconds=60,timer=null,raf=0;
+ let crazyReady=false;
+ async function initCrazy(){try{if(window.CrazyGames?.SDK){await window.CrazyGames.SDK.init();crazyReady=true}}catch(e){console.log("CrazyGames SDK unavailable outside platform",e)}}
+ initCrazy();
+ function status(s){$('lobbyStatus').textContent=s}
+ function connect(){
+  if(!window.io){status("Socket.IO failed to load. Check your internet.");return false}
+  if(!socket){socket=io(SERVER_URL,{transports:["websocket","polling"]});
+   socket.on("connect",()=>status("Connected. Create a room or Quick Match."));
+   socket.on("connect_error",()=>status("Cannot reach game server. Set SERVER_URL in index.html."));
+   socket.on("room-created",data=>enterRoom(data));
+   socket.on("joined-room",data=>enterRoom(data));
+   socket.on("room-update",data=>{opponentId=data.opponentId||null;opponentScore=data.opponentScore||0;$('opScore').textContent=opponentScore;$('opName').textContent=data.opponentName||"Waiting…";$('gameStatus').textContent=data.players>=2?"Opponent connected!":"Waiting for player…";if(data.players>=2&&!playing)startGame()});
+   socket.on("opponent-score",data=>{opponentScore=data.score;$('opScore').textContent=opponentScore});
+   socket.on("match-found",data=>enterRoom(data));
+   socket.on("game-over",data=>{playing=false;clearInterval(timer);$('gameStatus').textContent=data.winnerId===socket.id?"YOU WIN! 🏆":data.winnerId?"OPPONENT WINS":"TIME UP — DRAW";});
+   socket.on("notice",data=>status(data.message));
+   socket.on("room-error",data=>status(data.message));
+   socket.on("opponent-left",()=>{$('gameStatus').textContent="Opponent left. Waiting for another player…";opponentId=null;opponentScore=0;$('opScore').textContent="0"});
+  }
+  return true;
+ }
+ function enterRoom(data){
+  roomCode=data.roomCode;playerId=socket.id;score=0;opponentScore=0;life=3;items=[];x=300;seconds=60;
+  $('lobby').classList.add('hidden');$('gamePanel').classList.remove('hidden');
+  $('roomLabel').textContent=roomCode;$('myScore').textContent='0';$('opScore').textContent='0';$('gameStatus').textContent=data.players>=2?"Get ready!":"Waiting for player…";
+  if(crazyReady){try{window.CrazyGames.SDK.game.updateRoom({roomId:roomCode,isJoinable:true,inviteParams:{roomCode}})}catch(e){}}
+  if(data.players>=2)startGame();
+ }
+ function startGame(){
+  if(playing)return;playing=true;score=0;opponentScore=0;seconds=60;last=performance.now();spawn=0;items=[];$('myScore').textContent='0';$('gameStatus').textContent='60s';
+  clearInterval(timer);timer=setInterval(()=>{if(!playing)return;seconds--;$('gameStatus').textContent=seconds+"s";if(seconds<=0)finish()},1000);
+  raf=requestAnimationFrame(tick);
+ }
+ function finish(){if(!playing)return;playing=false;clearInterval(timer);socket.emit("finish-game",{roomCode,score});}
+ function tick(t){
+  if(!playing)return;let dt=Math.min((t-last)/16.67,2);last=t;
+  if(keys.l)x-=7*dt;if(keys.r)x+=7*dt;x=Math.max(35,Math.min(565,x));spawn+=dt;
+  if(spawn>Math.max(15,40-score*.08)){spawn=0;items.push({x:35+Math.random()*530,y:-35,bomb:Math.random()<.25,speed:3+Math.random()*2+score*.01})}
+  items.forEach(o=>o.y+=o.speed*dt);
+  items=items.filter(o=>{if(o.y>570&&o.y<650&&Math.abs(o.x-x)<48){if(o.bomb)life--;else score+=10;$('myScore').textContent=score;socket.emit("score",{roomCode,score});if(score>=100||life<=0)finish();return false}return o.y<720});
+  draw();if(playing)raf=requestAnimationFrame(tick);
+ }
+ function draw(){let c=$('board'),ctx=c.getContext('2d');ctx.clearRect(0,0,600,680);for(let i=0;i<25;i++){ctx.fillStyle="#ffffff55";ctx.fillRect((i*97+31)%600,(i*137+performance.now()*.018)%680,2,2)}ctx.textAlign="center";ctx.font="48px serif";items.forEach(o=>ctx.fillText(o.bomb?"💣":"🪙",o.x,o.y));ctx.font="55px serif";ctx.fillText("🧺",x,620)}
+ function create(){if(!connect())return;socket.emit("create-room")}
+ function join(code){if(!connect())return;socket.emit("join-room",{roomCode:code.trim().toUpperCase()})}
+ function quick(){if(!connect())return;status("Finding an opponent…");socket.emit("quick-match")}
+ $('create').onclick=create;$('quick').onclick=quick;$('join').onclick=()=>join($('roomInput').value);
+ $('invite').onclick=async()=>{if(!roomCode)return;let link=location.href.split("?")[0]+"?roomCode="+encodeURIComponent(roomCode);try{if(crazyReady&&window.CrazyGames.SDK.game.inviteLink)link=window.CrazyGames.SDK.game.inviteLink({roomCode});await navigator.clipboard.writeText(link);$('gameStatus').textContent="Invite link copied!"}catch(e){prompt("Copy this invite link:",link)}};
+ $('leave').onclick=()=>{if(socket&&roomCode)socket.emit("leave-room",{roomCode});playing=false;clearInterval(timer);if(crazyReady)try{window.CrazyGames.SDK.game.leftRoom()}catch(e){}roomCode=null;$('gamePanel').classList.add('hidden');$('lobby').classList.remove('hidden');status("You left the room.")};
+ const inviteCode=new URLSearchParams(location.search).get("roomCode");if(inviteCode){$('roomInput').value=inviteCode;setTimeout(()=>join(inviteCode),500)}
+ if(window.CrazyGames?.SDK?.game?.addJoinRoomListener){try{window.CrazyGames.SDK.game.addJoinRoomListener(p=>{if(p?.roomCode)join(p.roomCode)})}catch(e){}}
+ function hold(id,k){let b=$(id);b.onpointerdown=e=>{e.preventDefault();keys[k]=true;b.setPointerCapture(e.pointerId)};["pointerup","pointercancel","lostpointercapture"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))}
+ hold("left","l");hold("right","r");window.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="a")keys.l=true;if(e.key==="ArrowRight"||e.key==="d")keys.r=true});window.addEventListener("keyup",e=>{if(e.key==="ArrowLeft"||e.key==="a")keys.l=false;if(e.key==="ArrowRight"||e.key==="d")keys.r=false});
+ draw();
+})();
+</script></body></html>
