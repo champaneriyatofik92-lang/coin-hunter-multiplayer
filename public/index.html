@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Coin Hunter Multiplayer</title>
+<title>Coin Hunter</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101a32;color:#fff;font-family:Arial,sans-serif;display:flex;justify-content:center;padding:16px}
@@ -27,30 +27,31 @@ canvas{width:100%;height:100%;display:block}
 </head>
 <body>
 <main class="wrap">
-<div class="top"><b>🪙 COIN HUNTER MULTIPLAYER</b><span>🌐 ONLINE</span></div>
+<div class="top"><b>🪙 COIN HUNTER</b><span>🌐 ONLINE</span></div>
 
 <section class="panel" id="lobby">
-<div class="small">Play with a friend or find a random player.</div>
+<div class="small">Play alone or play online with a friend.</div>
 <div class="actions" style="margin-top:12px">
+<button id="solo">SOLO PLAY</button>
 <button id="create">CREATE ROOM</button>
-<button id="quick">QUICK MATCH</button>
 </div>
+<button id="quick" style="width:100%;margin-top:8px">QUICK MATCH</button>
 <div style="display:flex;gap:8px;margin-top:10px">
 <input id="roomInput" maxlength="6" placeholder="Enter room code">
 <button id="join" class="secondary">JOIN</button>
 </div>
-<div id="lobbyStatus" class="status" style="margin-top:10px">Connecting to server...</div>
+<div id="lobbyStatus" class="status" style="margin-top:10px">Choose a game mode.</div>
 </section>
 
 <section class="panel hidden" id="gamePanel">
 <div class="stats">
 <span>YOU: <b id="myScore">0</b></span>
-<span>ROOM: <b id="roomLabel">------</b></span>
-<span>OPPONENT: <b id="opScore">0</b></span>
+<span id="roomWrap">ROOM: <b id="roomLabel">------</b></span>
+<span id="opWrap">OPPONENT: <b id="opScore">0</b></span>
 </div>
 <div class="stats small" style="margin-top:8px">
-<span id="myName">Player 1</span>
-<span id="gameStatus">Waiting for player...</span>
+<span id="myName">Player</span>
+<span id="gameStatus">Playing</span>
 <span id="opName">Opponent</span>
 </div>
 <div class="arena">
@@ -62,131 +63,137 @@ canvas{width:100%;height:100%;display:block}
 </div>
 <div class="actions">
 <button id="invite">INVITE FRIEND</button>
-<button id="leave" class="secondary">LEAVE ROOM</button>
+<button id="leave" class="secondary">BACK TO MENU</button>
 </div>
-<div class="small">Catch coins and avoid bombs. First to 100 points wins, or highest score after 60 seconds.</div>
+<div class="small" id="helpText">Catch coins and avoid bombs. Use arrow keys or A / D.</div>
 </section>
-
-<div class="small">Keyboard: ← → or A / D. On mobile, hold the arrow buttons.</div>
+<div class="small">On mobile, hold the arrow buttons. Solo mode has unlimited time.</div>
 </main>
 
-<!-- Load Socket.IO directly from this same server -->
-<script src="/socket.io/socket.io.js"></script>
+<script src="/socket.io-client.js"></script>
 <script>
-(() => {
+(()=>{
+const SERVER_URL="https://coin-hunter-multiplayer.onrender.com";
 const $=id=>document.getElementById(id);
-let socket=null,roomCode=null,opponentScore=0,score=0,life=3;
-let playing=false,keys={l:false,r:false},x=300,items=[];
+let socket=null,roomCode=null,mode="",opponentScore=0;
+let score=0,life=3,playing=false;
+let keys={l:false,r:false},x=300,items=[];
 let last=0,spawn=0,seconds=60,timer=null,raf=0;
 
-function status(message){$('lobbyStatus').textContent=message}
+function status(s){$("lobbyStatus").textContent=s}
 
 function connect(){
- if(!window.io){
-  status("Socket.IO library did not load. Refresh the page.");
-  return false;
- }
- if(socket && socket.connected)return true;
-
+ if(!window.io){status("Socket.IO failed to load. Solo Play is available.");return false}
  if(!socket){
-  socket=io({
-   transports:["websocket","polling"],
-   reconnection:true
-  });
-
-  socket.on("connect",()=>{
-   status("Connected! Create a room or Quick Match.");
-  });
-
-  socket.on("connect_error",()=>{
-   status("Server connection failed. Please refresh.");
-  });
-
-  socket.on("disconnect",()=>{
-   status("Disconnected. Reconnecting...");
-  });
-
+  socket=io(SERVER_URL,{transports:["websocket","polling"]});
+  socket.on("connect",()=>status("Connected to multiplayer server."));
+  socket.on("connect_error",()=>status("Multiplayer connection failed. Solo Play still works."));
   socket.on("room-created",enterRoom);
   socket.on("joined-room",enterRoom);
   socket.on("match-found",enterRoom);
-
   socket.on("room-update",data=>{
    opponentScore=data.opponentScore||0;
-   $('opScore').textContent=opponentScore;
-   $('opName').textContent=data.opponentName||"Opponent";
-   $('gameStatus').textContent=data.players>=2?"Opponent connected!":"Waiting for player...";
-   if(data.players>=2&&!playing)startGame();
+   $("opScore").textContent=opponentScore;
+   $("opName").textContent=data.opponentName||"Opponent";
+   $("gameStatus").textContent=data.players>=2?"Opponent connected!":"Waiting for player...";
+   if(data.players>=2&&!playing)startMultiGame();
   });
-
   socket.on("opponent-score",data=>{
    opponentScore=data.score||0;
-   $('opScore').textContent=opponentScore;
+   $("opScore").textContent=opponentScore;
   });
-
   socket.on("game-over",data=>{
    playing=false;
    clearInterval(timer);
-   $('gameStatus').textContent=data.winnerId===socket.id?"YOU WIN!":data.winnerId?"OPPONENT WINS":"TIME UP — DRAW";
+   $("gameStatus").textContent=data.winnerId===socket.id?"YOU WIN!":data.winnerId?"OPPONENT WINS":"GAME OVER";
   });
-
   socket.on("notice",data=>status(data.message));
   socket.on("room-error",data=>status(data.message));
-
   socket.on("opponent-left",()=>{
-   $('gameStatus').textContent="Opponent left. Waiting...";
+   $("gameStatus").textContent="Opponent left. Waiting...";
    opponentScore=0;
-   $('opScore').textContent="0";
+   $("opScore").textContent="0";
   });
  }
  return true;
 }
 
-function enterRoom(data){
- roomCode=data.roomCode;
- score=0;
- opponentScore=0;
- life=3;
- items=[];
- x=300;
- seconds=60;
-
- $('lobby').classList.add('hidden');
- $('gamePanel').classList.remove('hidden');
- $('roomLabel').textContent=roomCode;
- $('myScore').textContent="0";
- $('opScore').textContent="0";
- $('gameStatus').textContent=data.players>=2?"Get ready!":"Waiting for player...";
-
- if(data.players>=2)startGame();
+function showGame(){
+ $("lobby").classList.add("hidden");
+ $("gamePanel").classList.remove("hidden");
 }
 
-function startGame(){
+function resetGame(){
+ score=0;life=3;items=[];x=300;spawn=0;
+ last=performance.now();
+ $("myScore").textContent="0";
+}
+
+function enterRoom(data){
+ mode="multi";
+ roomCode=data.roomCode;
+ resetGame();
+ opponentScore=0;
+ $("roomWrap").classList.remove("hidden");
+ $("opWrap").classList.remove("hidden");
+ $("roomLabel").textContent=roomCode;
+ $("opScore").textContent="0";
+ $("gameStatus").textContent=data.players>=2?"Get ready!":"Waiting for player...";
+ $("invite").classList.remove("hidden");
+ $("helpText").textContent="Catch coins and avoid bombs. First to 100 points or 3 bombs ends your game.";
+ showGame();
+ if(data.players>=2)startMultiGame();
+}
+
+function beginLoop(){
  if(playing)return;
  playing=true;
- score=0;
- opponentScore=0;
- seconds=60;
  last=performance.now();
- spawn=0;
- items=[];
- $('myScore').textContent="0";
+ raf=requestAnimationFrame(tick);
+}
 
+function startMultiGame(){
+ mode="multi";
+ seconds=60;
+ resetGame();
+ $("gameStatus").textContent="60s";
  clearInterval(timer);
  timer=setInterval(()=>{
   if(!playing)return;
   seconds--;
-  $('gameStatus').textContent=seconds+"s";
-  if(seconds<=0)finish();
+  $("gameStatus").textContent=seconds+"s";
+  if(seconds<=0)finishMulti();
  },1000);
-
- raf=requestAnimationFrame(tick);
+ beginLoop();
 }
 
-function finish(){
+function startSolo(){
+ if(socket&&roomCode)socket.emit("leave-room",{roomCode});
+ roomCode=null;
+ mode="solo";
+ clearInterval(timer);
+ resetGame();
+ $("roomWrap").classList.add("hidden");
+ $("opWrap").classList.add("hidden");
+ $("invite").classList.add("hidden");
+ $("gameStatus").textContent="∞ TIME · 3 LIVES";
+ $("helpText").textContent="Unlimited time! Catch coins, avoid bombs. Game ends when all 3 lives are lost.";
+ showGame();
+ beginLoop();
+}
+
+function finishMulti(){
  if(!playing)return;
  playing=false;
  clearInterval(timer);
  socket.emit("finish-game",{roomCode,score});
+}
+
+function endSolo(){
+ playing=false;
+ clearInterval(timer);
+ $("gameStatus").textContent="GAME OVER · SCORE: "+score;
+ $("helpText").textContent="Tap BACK TO MENU and choose SOLO PLAY to try again.";
 }
 
 function tick(t){
@@ -197,8 +204,8 @@ function tick(t){
  if(keys.l)x-=7*dt;
  if(keys.r)x+=7*dt;
  x=Math.max(35,Math.min(565,x));
-
  spawn+=dt;
+
  if(spawn>Math.max(15,40-score*.08)){
   spawn=0;
   items.push({
@@ -209,17 +216,25 @@ function tick(t){
   });
  }
 
- items.forEach(o=>o.y+=o.speed*dt);
-
  items=items.filter(o=>{
+  o.y+=o.speed*dt;
   if(o.y>570&&o.y<650&&Math.abs(o.x-x)<48){
    if(o.bomb)life--;
    else score+=10;
+   $("myScore").textContent=score;
 
-   $('myScore').textContent=score;
-   socket.emit("score",{roomCode,score});
+   if(mode==="multi"&&socket&&roomCode)
+    socket.emit("score",{roomCode,score});
 
-   if(score>=100||life<=0)finish();
+   if(mode==="solo"&&life<=0){
+    endSolo();
+    return false;
+   }
+
+   if(mode==="multi"&&(score>=100||life<=0)){
+    finishMulti();
+    return false;
+   }
    return false;
   }
   return o.y<720;
@@ -230,73 +245,72 @@ function tick(t){
 }
 
 function draw(){
- let c=$('board'),ctx=c.getContext('2d');
+ let c=$("board"),ctx=c.getContext("2d");
  ctx.clearRect(0,0,600,680);
- ctx.textAlign="center";
-
  for(let i=0;i<25;i++){
   ctx.fillStyle="#ffffff55";
   ctx.fillRect((i*97+31)%600,(i*137+performance.now()*.018)%680,2,2);
  }
-
+ ctx.textAlign="center";
  ctx.font="48px serif";
  items.forEach(o=>ctx.fillText(o.bomb?"💣":"🪙",o.x,o.y));
-
  ctx.font="55px serif";
  ctx.fillText("🧺",x,620);
 }
 
 function create(){
  if(!connect())return;
- if(!socket.connected){status("Connecting to server... Try again shortly.");return}
+ if(!socket.connected){status("Connecting to server. Try again shortly.");return}
  status("Creating room...");
  socket.emit("create-room");
 }
 
 function join(code){
  if(!connect())return;
- if(!socket.connected){status("Connecting to server... Try again shortly.");return}
- if(!code.trim()){status("Please enter a room code.");return}
+ if(!socket.connected){status("Connecting to server. Try again shortly.");return}
+ if(!code.trim()){status("Enter a room code first.");return}
  status("Joining room...");
  socket.emit("join-room",{roomCode:code.trim().toUpperCase()});
 }
 
 function quick(){
  if(!connect())return;
- if(!socket.connected){status("Connecting to server... Try again shortly.");return}
+ if(!socket.connected){status("Connecting to server. Try again shortly.");return}
  status("Finding an opponent...");
  socket.emit("quick-match");
 }
 
-$('create').onclick=create;
-$('quick').onclick=quick;
-$('join').onclick=()=>join($('roomInput').value);
+$("solo").onclick=startSolo;
+$("create").onclick=create;
+$("quick").onclick=quick;
+$("join").onclick=() => join($("roomInput").value);
 
-$('invite').onclick=async()=>{
+$("invite").onclick=async()=>{
  if(!roomCode)return;
  let link=location.href.split("?")[0]+"?roomCode="+encodeURIComponent(roomCode);
  try{
   await navigator.clipboard.writeText(link);
-  $('gameStatus').textContent="Invite link copied!";
+  $("gameStatus").textContent="Invite link copied!";
  }catch(e){
   prompt("Copy this invite link:",link);
  }
 };
 
-$('leave').onclick=()=>{
+$("leave").onclick=()=>{
  if(socket&&roomCode)socket.emit("leave-room",{roomCode});
  playing=false;
  clearInterval(timer);
  roomCode=null;
- $('gamePanel').classList.add('hidden');
- $('lobby').classList.remove('hidden');
- status("You left the room.");
+ mode="";
+ $("gamePanel").classList.add("hidden");
+ $("lobby").classList.remove("hidden");
+ status("Back to menu.");
 };
 
 const inviteCode=new URLSearchParams(location.search).get("roomCode");
 if(inviteCode){
- $('roomInput').value=inviteCode;
- setTimeout(()=>join(inviteCode),800);
+ $("roomInput").value=inviteCode;
+ setTimeout(()=>join(inviteCode),700);
 }
 
 function hold(id,k){
@@ -310,22 +324,19 @@ function hold(id,k){
   b.addEventListener(ev,()=>keys[k]=false);
  });
 }
-
 hold("left","l");
 hold("right","r");
 
 window.addEventListener("keydown",e=>{
- if(e.key==="ArrowLeft"||e.key==="a")keys.l=true;
- if(e.key==="ArrowRight"||e.key==="d")keys.r=true;
+ if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a")keys.l=true;
+ if(e.key==="ArrowRight"||e.key.toLowerCase()==="d")keys.r=true;
 });
-
 window.addEventListener("keyup",e=>{
- if(e.key==="ArrowLeft"||e.key==="a")keys.l=false;
- if(e.key==="ArrowRight"||e.key==="d")keys.r=false;
+ if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a")keys.l=false;
+ if(e.key==="ArrowRight"||e.key.toLowerCase()==="d")keys.r=false;
 });
 
 draw();
-connect();
 })();
 </script>
 </body>
