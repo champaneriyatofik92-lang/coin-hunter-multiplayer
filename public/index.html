@@ -4,240 +4,259 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Coin Hunter</title>
+<title>Coin Hunter — Gold Rush</title>
 <style>
+:root{--bg:#071326;--panel:#102544;--gold:#ffd34e;--muted:#a9bfdc}
 *{box-sizing:border-box}
-body{margin:0;background:#101a32;color:#fff;font-family:Arial,sans-serif;display:flex;justify-content:center;padding:16px}
-.wrap{width:min(100%,560px);display:grid;gap:12px}
-.top,.stats{display:flex;justify-content:space-between;gap:8px;align-items:center}
-.panel{background:#1b2a49;border:1px solid #405579;border-radius:14px;padding:14px}
-button,input{border:0;border-radius:10px;padding:12px;font-size:15px}
-button{background:#2563eb;color:white;font-weight:bold;cursor:pointer}
-button.secondary{background:#405579}
-input{width:100%;background:#fff;color:#111}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.arena{height:360px;position:relative;background:linear-gradient(#101d43,#182c53 65%,#253c4c);border:1px solid #49617d;border-radius:16px;overflow:hidden;touch-action:none}
-canvas{width:100%;height:100%;display:block}
-.controls{display:flex;justify-content:center;gap:24px}
-.controls button{font-size:25px;min-width:100px;background:#253957;border:1px solid #59718e}
-.small{font-size:12px;color:#c6d2e5}
-.status{font-size:13px;color:#b9d7ff;min-height:18px}
+body{margin:0;min-height:100vh;color:#f7fbff;font-family:Arial,sans-serif;background:radial-gradient(circle at 50% -15%,#254e83,#071326 72%);padding:18px;display:flex;justify-content:center}
+.wrap{width:min(100%,680px);display:grid;gap:14px;align-content:start}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:23px;font-weight:900;text-shadow:0 3px 18px #ffc83d66}
+.online{font-size:12px;color:#9cf7d3;background:#123b3b;border:1px solid #236c65;padding:7px 11px;border-radius:999px}
+.panel{background:linear-gradient(145deg,#173456ed,#0e213eee);border:1px solid #315477;border-radius:20px;padding:16px;box-shadow:0 16px 42px #0005}
+.sub{font-size:13px;color:var(--muted);line-height:1.5}
+.modegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.btn{border:0;border-radius:13px;padding:14px 12px;color:white;font-weight:900;background:linear-gradient(135deg,#287bff,#1654d8);box-shadow:0 5px 0 #103c9a;cursor:pointer}
+.btn.gold{color:#382500;background:linear-gradient(135deg,#ffe77b,#ffb51f);box-shadow:0 5px 0 #a96608}
+.btn.dark{background:linear-gradient(135deg,#385777,#243d5c);box-shadow:0 5px 0 #172c46}
+.joinrow{display:flex;gap:9px;margin-top:12px}
+.joinrow input{min-width:0;flex:1;border:1px solid #416184;border-radius:12px;padding:13px;background:#07182d;color:white;font-size:15px}
+.status{min-height:20px;margin-top:12px;color:#bdeaff;font-size:13px}
 .hidden{display:none!important}
+.hud{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:#081a30;border:1px solid #284969;border-radius:13px;text-align:center;padding:9px 5px}
+.stat span{display:block;font-size:10px;color:#9fb9d8;letter-spacing:1px;font-weight:800}
+.stat strong{display:block;font-size:22px;color:var(--gold);margin-top:3px}
+.arena{height:min(60vh,470px);min-height:330px;position:relative;overflow:hidden;border-radius:17px;border:1px solid #4a7196;background:#102d53;touch-action:none}
+canvas{width:100%;height:100%;display:block}
+.gamebar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.pill{font-size:12px;color:#d8ecff;background:#0b1b31;border:1px solid #294b70;border-radius:999px;padding:7px 10px}
+.controls{display:flex;justify-content:center;gap:18px;margin-top:12px}
+.control{font-size:22px;min-width:112px;background:linear-gradient(135deg,#365a80,#203d60)}
+.gameactions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.help{font-size:12px;color:#9fb8d6;text-align:center;margin-top:12px}
+.overlay{position:absolute;inset:0;background:#061326d9;backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+.overcard{max-width:330px;width:100%;background:linear-gradient(145deg,#1c3b5e,#0b1b32);border:1px solid #4b7197;border-radius:20px;padding:22px;box-shadow:0 20px 60px #0008}
+.overcard h2{margin:0 0 8px;font-size:30px}
+.overcard p{color:#b8cce5}
+.best{color:#ffe17a;font-weight:900}
+.footer{text-align:center;color:#829bb9;font-size:11px}
+@media(max-width:440px){body{padding:10px}.panel{padding:12px}.modegrid{grid-template-columns:1fr}.arena{min-height:300px}.stat strong{font-size:19px}}
 </style>
 </head>
 <body>
 <main class="wrap">
-<div class="top"><b>🪙 COIN HUNTER</b><span>🌐 ONLINE</span></div>
+<header class="brand">
+<div>🪙 COIN HUNTER <span style="color:#68dcff">GOLD RUSH</span></div>
+<div class="online">● ONLINE</div>
+</header>
 
 <section class="panel" id="lobby">
-<div class="small">Play alone or play online with a friend.</div>
-<div class="actions" style="margin-top:12px">
-<button id="solo">SOLO PLAY</button>
-<button id="create">CREATE ROOM</button>
+<div style="font-weight:900;font-size:18px">Choose your adventure</div>
+<div class="sub">Catch shiny coins, dodge dangerous bombs, and beat your personal best!</div>
+<div class="modegrid">
+<button class="btn gold" id="solo">🏆 SOLO PLAY</button>
+<button class="btn" id="create">👥 CREATE ROOM</button>
 </div>
-<button id="quick" style="width:100%;margin-top:8px">QUICK MATCH</button>
-<div style="display:flex;gap:8px;margin-top:10px">
+<button class="btn dark" id="quick" style="width:100%;margin-top:11px">⚡ QUICK MATCH</button>
+<div class="joinrow">
 <input id="roomInput" maxlength="6" placeholder="Enter room code">
-<button id="join" class="secondary">JOIN</button>
+<button class="btn dark" id="join">JOIN</button>
 </div>
-<div id="lobbyStatus" class="status" style="margin-top:10px">Choose a game mode.</div>
+<div class="status" id="lobbyStatus">Solo mode is ready.</div>
+<div class="sub" style="margin-top:8px">Personal best: <b class="best" id="lobbyBest">0</b> coins</div>
 </section>
 
 <section class="panel hidden" id="gamePanel">
-<div class="stats">
-<span>YOU: <b id="myScore">0</b></span>
-<span id="roomWrap">ROOM: <b id="roomLabel">------</b></span>
-<span id="opWrap">OPPONENT: <b id="opScore">0</b></span>
+<div class="hud">
+<div class="stat"><span>YOUR SCORE</span><strong id="myScore">0</strong></div>
+<div class="stat"><span>BEST SCORE</span><strong id="bestScore">0</strong></div>
+<div class="stat"><span id="rightLabel">LIVES</span><strong id="rightValue">3</strong></div>
 </div>
-<div class="stats small" style="margin-top:8px">
-<span id="myName">Player</span>
-<span id="gameStatus">Playing</span>
-<span id="opName">Opponent</span>
+<div class="gamebar">
+<span class="pill" id="modeLabel">SOLO · UNLIMITED</span>
+<span class="pill" id="roomLabel">NO ROOM</span>
+<span class="pill" id="opponentLabel">SOLO</span>
 </div>
 <div class="arena">
-<canvas id="board" width="600" height="680"></canvas>
+<canvas id="board" width="680" height="760"></canvas>
+<div class="overlay hidden" id="overlay">
+<div class="overcard">
+<div style="font-size:40px">💥</div>
+<h2 id="overTitle">YOU'RE OUT!</h2>
+<p id="overText">A bomb got you!</p>
+<p class="best" id="overBest">BEST SCORE: 0</p>
+<button class="btn gold" id="again" style="width:100%;margin-top:8px">PLAY AGAIN</button>
+<button class="btn dark" id="menu" style="width:100%;margin-top:10px">MAIN MENU</button>
+</div>
+</div>
 </div>
 <div class="controls">
-<button id="left">⬅️</button>
-<button id="right">➡️</button>
+<button class="btn control" id="left">⬅️ LEFT</button>
+<button class="btn control" id="right">RIGHT ➡️</button>
 </div>
-<div class="actions">
-<button id="invite">INVITE FRIEND</button>
-<button id="leave" class="secondary">BACK TO MENU</button>
+<div class="gameactions">
+<button class="btn dark" id="invite">🔗 INVITE FRIEND</button>
+<button class="btn dark" id="leave">↩ MAIN MENU</button>
 </div>
-<div class="small" id="helpText">Catch coins and avoid bombs. Use arrow keys or A / D.</div>
+<div class="help">Keyboard: ← → or A / D · Mobile: hold the buttons · Bomb = OUT!</div>
 </section>
-<div class="small">On mobile, hold the arrow buttons. Solo mode has unlimited time.</div>
+<div class="footer">Coin Hunter Gold Rush · Catch coins. Avoid bombs. Chase your best score.</div>
 </main>
 
-<script src="/socket.io-client.js"></script>
+<script src="/socket.io/socket.io.js"></script>
 <script>
 (()=>{
 const SERVER_URL="https://coin-hunter-multiplayer.onrender.com";
 const $=id=>document.getElementById(id);
-let socket=null,roomCode=null,mode="",opponentScore=0;
-let score=0,life=3,playing=false;
-let keys={l:false,r:false},x=300,items=[];
-let last=0,spawn=0,seconds=60,timer=null,raf=0;
+let socket=null,roomCode=null,mode="solo",playing=false;
+let score=0,best=Number(localStorage.getItem("coinHunterBest")||0);
+let x=340,items=[],keys={l:false,r:false},last=0,spawn=0,raf=0;
+let opponentScore=0,roomStarted=false;
 
-function status(s){$("lobbyStatus").textContent=s}
+$("lobbyBest").textContent=best;
+$("bestScore").textContent=best;
+
+function setStatus(s){$("lobbyStatus").textContent=s}
+
+function saveBest(){
+ if(score>best){
+  best=score;
+  localStorage.setItem("coinHunterBest",String(best));
+  $("bestScore").textContent=best;
+  $("lobbyBest").textContent=best;
+ }
+}
 
 function connect(){
- if(!window.io){status("Socket.IO failed to load. Solo Play is available.");return false}
+ if(!window.io){
+  setStatus("Multiplayer library did not load. Solo mode still works.");
+  return false;
+ }
  if(!socket){
   socket=io(SERVER_URL,{transports:["websocket","polling"]});
-  socket.on("connect",()=>status("Connected to multiplayer server."));
-  socket.on("connect_error",()=>status("Multiplayer connection failed. Solo Play still works."));
-  socket.on("room-created",enterRoom);
-  socket.on("joined-room",enterRoom);
-  socket.on("match-found",enterRoom);
-  socket.on("room-update",data=>{
-   opponentScore=data.opponentScore||0;
-   $("opScore").textContent=opponentScore;
-   $("opName").textContent=data.opponentName||"Opponent";
-   $("gameStatus").textContent=data.players>=2?"Opponent connected!":"Waiting for player...";
-   if(data.players>=2&&!playing)startMultiGame();
+  socket.on("connect",()=>setStatus("Online! Create a room or Quick Match."));
+  socket.on("connect_error",()=>setStatus("Multiplayer connection problem. Try again."));
+  socket.on("room-created",d=>enterRoom(d));
+  socket.on("joined-room",d=>enterRoom(d));
+  socket.on("match-found",d=>enterRoom(d));
+  socket.on("room-update",d=>{
+   opponentScore=d.opponentScore||0;
+   $("opponentLabel").textContent="OPP "+opponentScore;
+   if(d.players>=2&&!roomStarted){
+    roomStarted=true;
+    startRound();
+   }
   });
-  socket.on("opponent-score",data=>{
-   opponentScore=data.score||0;
-   $("opScore").textContent=opponentScore;
+  socket.on("opponent-score",d=>{
+   $("opponentLabel").textContent="OPP "+(d.score||0);
   });
-  socket.on("game-over",data=>{
-   playing=false;
-   clearInterval(timer);
-   $("gameStatus").textContent=data.winnerId===socket.id?"YOU WIN!":data.winnerId?"OPPONENT WINS":"GAME OVER";
-  });
-  socket.on("notice",data=>status(data.message));
-  socket.on("room-error",data=>status(data.message));
-  socket.on("opponent-left",()=>{
-   $("gameStatus").textContent="Opponent left. Waiting...";
-   opponentScore=0;
-   $("opScore").textContent="0";
+  socket.on("room-error",d=>setStatus(d.message||"Room error"));
+  socket.on("notice",d=>setStatus(d.message||"Searching..."));
+  socket.on("opponent-left",()=>{$("opponentLabel").textContent="OPP LEFT"});
+  socket.on("game-over",d=>{
+   if(mode==="multi"){
+    playing=false;
+    saveBest();
+    showEnd(d.winnerId===socket.id?"YOU WIN! 🏆":"ROUND OVER",
+      d.winnerId===socket.id?"You beat your opponent!":"The multiplayer round has ended.");
+   }
   });
  }
  return true;
 }
 
-function showGame(){
+function resetRound(){
+ playing=false;
+ score=0;x=340;items=[];spawn=0;
+ $("myScore").textContent="0";
+ $("overlay").classList.add("hidden");
+ last=performance.now();
+}
+
+function enterRoom(d){
+ mode="multi";
+ roomCode=d.roomCode;
+ roomStarted=(d.players>=2);
  $("lobby").classList.add("hidden");
  $("gamePanel").classList.remove("hidden");
+ $("modeLabel").textContent=roomStarted?"MULTIPLAYER":"WAITING FOR PLAYER";
+ $("roomLabel").textContent="ROOM "+roomCode;
+ $("opponentLabel").textContent="OPP "+(d.opponentScore||0);
+ resetRound();
+ if(roomStarted)startRound();
 }
 
-function resetGame(){
- score=0;life=3;items=[];x=300;spawn=0;
- last=performance.now();
- $("myScore").textContent="0";
-}
-
-function enterRoom(data){
- mode="multi";
- roomCode=data.roomCode;
- resetGame();
- opponentScore=0;
- $("roomWrap").classList.remove("hidden");
- $("opWrap").classList.remove("hidden");
- $("roomLabel").textContent=roomCode;
- $("opScore").textContent="0";
- $("gameStatus").textContent=data.players>=2?"Get ready!":"Waiting for player...";
- $("invite").classList.remove("hidden");
- $("helpText").textContent="Catch coins and avoid bombs. First to 100 points or 3 bombs ends your game.";
- showGame();
- if(data.players>=2)startMultiGame();
-}
-
-function beginLoop(){
- if(playing)return;
+function startRound(){
+ resetRound();
  playing=true;
- last=performance.now();
+ $("modeLabel").textContent=mode==="solo"?"SOLO · UNLIMITED":"MULTIPLAYER";
  raf=requestAnimationFrame(tick);
-}
-
-function startMultiGame(){
- mode="multi";
- seconds=60;
- resetGame();
- $("gameStatus").textContent="60s";
- clearInterval(timer);
- timer=setInterval(()=>{
-  if(!playing)return;
-  seconds--;
-  $("gameStatus").textContent=seconds+"s";
-  if(seconds<=0)finishMulti();
- },1000);
- beginLoop();
 }
 
 function startSolo(){
  if(socket&&roomCode)socket.emit("leave-room",{roomCode});
- roomCode=null;
- mode="solo";
- clearInterval(timer);
- resetGame();
- $("roomWrap").classList.add("hidden");
- $("opWrap").classList.add("hidden");
- $("invite").classList.add("hidden");
- $("gameStatus").textContent="∞ TIME · 3 LIVES";
- $("helpText").textContent="Unlimited time! Catch coins, avoid bombs. Game ends when all 3 lives are lost.";
- showGame();
- beginLoop();
+ roomCode=null;mode="solo";roomStarted=false;
+ $("lobby").classList.add("hidden");
+ $("gamePanel").classList.remove("hidden");
+ $("modeLabel").textContent="SOLO · UNLIMITED";
+ $("roomLabel").textContent="NO ROOM";
+ $("opponentLabel").textContent="SOLO";
+ startRound();
 }
 
-function finishMulti(){
+function showEnd(title,message){
+ playing=false;
+ saveBest();
+ $("overTitle").textContent=title;
+ $("overText").textContent=message;
+ $("overBest").textContent="BEST SCORE: "+best;
+ $("overlay").classList.remove("hidden");
+}
+
+function outByBomb(){
  if(!playing)return;
  playing=false;
- clearInterval(timer);
- socket.emit("finish-game",{roomCode,score});
-}
-
-function endSolo(){
- playing=false;
- clearInterval(timer);
- $("gameStatus").textContent="GAME OVER · SCORE: "+score;
- $("helpText").textContent="Tap BACK TO MENU and choose SOLO PLAY to try again.";
+ saveBest();
+ if(mode==="multi"&&socket&&roomCode)
+  socket.emit("finish-game",{roomCode,score});
+ showEnd("YOU ARE OUT!","💣 You hit a bomb! Your run is over.");
 }
 
 function tick(t){
  if(!playing)return;
  let dt=Math.min((t-last)/16.67,2);
  last=t;
-
- if(keys.l)x-=7*dt;
- if(keys.r)x+=7*dt;
- x=Math.max(35,Math.min(565,x));
+ if(keys.l)x-=8*dt;
+ if(keys.r)x+=8*dt;
+ x=Math.max(42,Math.min(638,x));
  spawn+=dt;
 
- if(spawn>Math.max(15,40-score*.08)){
+ if(spawn>Math.max(13,34-score*.035)){
   spawn=0;
   items.push({
-   x:35+Math.random()*530,
-   y:-35,
-   bomb:Math.random()<.25,
-   speed:3+Math.random()*2+score*.01
+   x:35+Math.random()*610,y:-45,
+   bomb:Math.random()<.23,
+   speed:3.2+Math.random()*2.1+score*.002,
+   spin:Math.random()*6
   });
  }
 
  items=items.filter(o=>{
   o.y+=o.speed*dt;
-  if(o.y>570&&o.y<650&&Math.abs(o.x-x)<48){
-   if(o.bomb)life--;
-   else score+=10;
+  o.spin+=.04*dt;
+  if(o.y>570&&o.y<700&&Math.abs(o.x-x)<49){
+   if(o.bomb){
+    outByBomb();
+    return false;
+   }
+   score+=10;
    $("myScore").textContent=score;
-
    if(mode==="multi"&&socket&&roomCode)
     socket.emit("score",{roomCode,score});
-
-   if(mode==="solo"&&life<=0){
-    endSolo();
-    return false;
-   }
-
-   if(mode==="multi"&&(score>=100||life<=0)){
-    finishMulti();
-    return false;
-   }
+   saveBest();
    return false;
   }
-  return o.y<720;
+  return o.y<810;
  });
 
  draw();
@@ -245,73 +264,111 @@ function tick(t){
 }
 
 function draw(){
- let c=$("board"),ctx=c.getContext("2d");
- ctx.clearRect(0,0,600,680);
- for(let i=0;i<25;i++){
-  ctx.fillStyle="#ffffff55";
-  ctx.fillRect((i*97+31)%600,(i*137+performance.now()*.018)%680,2,2);
+ const c=$("board"),ctx=c.getContext("2d");
+ ctx.clearRect(0,0,680,760);
+ let g=ctx.createLinearGradient(0,0,0,760);
+ g.addColorStop(0,"#0c2a52");
+ g.addColorStop(.7,"#15506b");
+ g.addColorStop(1,"#1d5b57");
+ ctx.fillStyle=g;
+ ctx.fillRect(0,0,680,760);
+
+ for(let i=0;i<48;i++){
+  let xx=(i*137+23)%680;
+  let yy=(i*89+performance.now()*.018)%760;
+  ctx.fillStyle=i%3?"#ffffff38":"#ffe17a66";
+  ctx.beginPath();
+  ctx.arc(xx,yy,i%4===0?2.5:1.3,0,Math.PI*2);
+  ctx.fill();
  }
+
+ ctx.strokeStyle="#ffffff18";
+ ctx.lineWidth=2;
+ for(let i=0;i<7;i++){
+  ctx.beginPath();
+  ctx.moveTo(i*110+20,0);
+  ctx.lineTo(i*110-100,760);
+  ctx.stroke();
+ }
+
+ items.forEach(o=>{
+  ctx.save();
+  ctx.translate(o.x,o.y);
+  ctx.rotate(Math.sin(o.spin)*.15);
+  ctx.shadowBlur=18;
+  ctx.shadowColor=o.bomb?"#ff3d4f":"#ffd34e";
+  ctx.font="48px system-ui";
+  ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  ctx.fillText(o.bomb?"💣":"🪙",0,0);
+  ctx.restore();
+ });
+
+ ctx.save();
+ ctx.shadowBlur=22;
+ ctx.shadowColor="#ffd34e";
+ ctx.font="58px system-ui";
  ctx.textAlign="center";
- ctx.font="48px serif";
- items.forEach(o=>ctx.fillText(o.bomb?"💣":"🪙",o.x,o.y));
- ctx.font="55px serif";
- ctx.fillText("🧺",x,620);
+ ctx.textBaseline="middle";
+ ctx.fillText("🧺",x,680);
+ ctx.restore();
+
+ ctx.fillStyle="#ffffffaa";
+ ctx.font="bold 16px Arial";
+ ctx.textAlign="left";
+ ctx.fillText("CATCH COINS ✦ AVOID BOMBS",18,28);
 }
 
 function create(){
  if(!connect())return;
- if(!socket.connected){status("Connecting to server. Try again shortly.");return}
- status("Creating room...");
+ if(!socket.connected){setStatus("Connecting to server... try again shortly.");return}
+ setStatus("Creating room...");
  socket.emit("create-room");
 }
 
-function join(code){
+function join(){
  if(!connect())return;
- if(!socket.connected){status("Connecting to server. Try again shortly.");return}
- if(!code.trim()){status("Enter a room code first.");return}
- status("Joining room...");
- socket.emit("join-room",{roomCode:code.trim().toUpperCase()});
+ let c=$("roomInput").value.trim().toUpperCase();
+ if(!c){setStatus("Enter a room code first.");return}
+ if(!socket.connected){setStatus("Connecting to server...");return}
+ setStatus("Joining room...");
+ socket.emit("join-room",{roomCode:c});
 }
 
 function quick(){
  if(!connect())return;
- if(!socket.connected){status("Connecting to server. Try again shortly.");return}
- status("Finding an opponent...");
+ if(!socket.connected){setStatus("Connecting to server...");return}
+ setStatus("Finding another player...");
  socket.emit("quick-match");
+}
+
+function backMenu(){
+ playing=false;
+ cancelAnimationFrame(raf);
+ if(socket&&roomCode)socket.emit("leave-room",{roomCode});
+ roomCode=null;roomStarted=false;
+ $("overlay").classList.add("hidden");
+ $("gamePanel").classList.add("hidden");
+ $("lobby").classList.remove("hidden");
+ setStatus("Choose Solo Play or Multiplayer.");
 }
 
 $("solo").onclick=startSolo;
 $("create").onclick=create;
+$("join").onclick=join;
 $("quick").onclick=quick;
-$("join").onclick=() => join($("roomInput").value);
+$("again").onclick=()=>{if(mode==="solo")startRound();else backMenu()};
+$("menu").onclick=backMenu;
+$("leave").onclick=backMenu;
 
 $("invite").onclick=async()=>{
  if(!roomCode)return;
  let link=location.href.split("?")[0]+"?roomCode="+encodeURIComponent(roomCode);
  try{
   await navigator.clipboard.writeText(link);
-  $("gameStatus").textContent="Invite link copied!";
- }catch(e){
-  prompt("Copy this invite link:",link);
- }
+  $("modeLabel").textContent="INVITE LINK COPIED";
+ }catch(e){prompt("Copy invite link:",link)}
 };
-
-$("leave").onclick=()=>{
- if(socket&&roomCode)socket.emit("leave-room",{roomCode});
- playing=false;
- clearInterval(timer);
- roomCode=null;
- mode="";
- $("gamePanel").classList.add("hidden");
- $("lobby").classList.remove("hidden");
- status("Back to menu.");
-};
-
-const inviteCode=new URLSearchParams(location.search).get("roomCode");
-if(inviteCode){
- $("roomInput").value=inviteCode;
- setTimeout(()=>join(inviteCode),700);
-}
 
 function hold(id,k){
  let b=$(id);
@@ -320,9 +377,9 @@ function hold(id,k){
   keys[k]=true;
   b.setPointerCapture(e.pointerId);
  };
- ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>{
-  b.addEventListener(ev,()=>keys[k]=false);
- });
+ ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>
+  b.addEventListener(ev,()=>keys[k]=false)
+ );
 }
 hold("left","l");
 hold("right","r");
@@ -336,6 +393,11 @@ window.addEventListener("keyup",e=>{
  if(e.key==="ArrowRight"||e.key.toLowerCase()==="d")keys.r=false;
 });
 
+let invite=new URLSearchParams(location.search).get("roomCode");
+if(invite){
+ $("roomInput").value=invite;
+ setTimeout(join,600);
+}
 draw();
 })();
 </script>
